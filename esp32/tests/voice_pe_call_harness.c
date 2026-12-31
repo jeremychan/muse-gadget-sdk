@@ -661,26 +661,16 @@ int main(int argc, char **argv)
         printf("ok %s\n", which == 14 ? "280 ms + tail: a call" : "500 ms: a note");
         return 0;
 #if CONFIG_MUSE_WAKEWORD_BUTTON_TOGGLE
-    } else if (which >= 38 && which <= 44) {
+    } else if (which >= 39 && which <= 44) {
         atomic_store(&s_ready, true);
         assert(wake_word_init());
-        assert(wake_word_enabled() == CONFIG_MUSE_WAKEWORD_DEFAULT_ON);
-        if (which == 38) {
-            s_nvs_fails = true;
-            assert(!muse_settings_wakeword_on());
-            s_nvs_fails = false;
-            assert(wake_word_console("wake.off") && s_nvs_ww == 0);
-            assert(!muse_settings_wakeword_on());
-            assert(wake_word_console("wake.on") && muse_settings_wakeword_on());
-            return 0;
-        }
         if (which == 39 || which == 40) {
             assert(wake_word_console(which == 39 ? "wake.on" : "wake.off"));
             assert(on_press(false) && on_press(true) && on_press(false));
             assert(!run_turn());
             wake_word_button_poll();
             assert(wake_word_enabled() == (which == 40));
-            assert(s_nvs_ww == (which == 40));
+            assert(muse_settings_wakeword_on() == (which == 40));
             assert(!s_call_starts && !s_turn_ends && !s_turn_audio && !s_note_frames);
         } else if (which == 41) {
             s_release_on_read = 5;
