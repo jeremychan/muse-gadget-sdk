@@ -1133,6 +1133,16 @@ class VoicePeCallLoop(unittest.TestCase):
         self.run_case(30, self.wake_binary)   # a tap there is still a tap: none of the wake's audio
         self.run_case(31, self.wake_binary)   # a press during the read that hears speech wins too
 
+    def test_physical_button_and_saved_wake_preference(self):
+        for board, default in [('VOICE_PE', 0), ('RESPEAKER_LITE', 1)]:
+            exe = Path(self.tmp.name) / board
+            build([[*self.wake_cmd, '-DCONFIG_MUSE_WAKEWORD_BUTTON_TOGGLE=1',
+                    f'-DCONFIG_HOMEHUB_VOICE_BOARD_{board}=1', f'-DCONFIG_MUSE_WAKEWORD_DEFAULT_ON={default}',
+                    '-o', str(exe)]])
+            for case in range(38, 45):
+                with self.subTest(board=exe.name, case=case):
+                    self.run_case(case, exe)
+
     def test_a_press_during_a_hands_free_note_holds_it_until_the_release(self):
         self.run_case(23, self.wake_binary)
 

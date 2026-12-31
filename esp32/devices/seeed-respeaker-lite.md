@@ -71,7 +71,11 @@ BOOT is the tiny button to the right of USB-C, marked **B**; **R** is RESET.
   spoken replies require a separate TTS integration.
 - The larger board's Mute button retains its hardware role. When muted,
   XIAO BOOT has its setup role: a five-second hold forgets pairing and Wi-Fi.
-- The larger board's Usr button is not handled by this profile.
+- For the exposed **Usr** button instead of XIAO BOOT, set
+  `CONFIG_HOMEHUB_BUTTON_GPIO=3` and `CONFIG_HOMEHUB_BUTTON_LABEL="Usr"`
+  before a fresh build. D2 (GPIO3) is active low on the tested board.
+  This moves pairing, push-to-talk and the five-second setup reset together.
+  The hardware Mute button is unchanged.
 - XMOS initializes the codec and owns amplifier/headphone routing. The
   speaker path converts the player's 48 kHz stereo stream to 16 kHz.
 
