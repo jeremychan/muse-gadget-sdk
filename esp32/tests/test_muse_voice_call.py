@@ -1110,6 +1110,20 @@ class VoicePeCallLoop(unittest.TestCase):
                [*wake_cmd, '-DCONFIG_MUSE_WAKEWORD_STARTS_CALL=1', '-DCONFIG_HOMEHUB_CALL_NOISE_GATE=1',
                 '-o', str(cls.wake_call_binary)]])
 
+        cls.button_bins = []
+        for board, default in [('VOICE_PE', 0), ('RESPEAKER_LITE', 1)]:
+            exe = Path(cls.tmp.name) / board
+            build([[*wake_cmd, '-DCONFIG_MUSE_WAKEWORD_BUTTON_TOGGLE=1',
+                    f'-DCONFIG_HOMEHUB_VOICE_BOARD_{board}=1', f'-DCONFIG_MUSE_WAKEWORD_DEFAULT_ON={default}',
+                    '-o', str(exe)]])
+            cls.button_bins.append(exe)
+
+    def test_physical_button_and_saved_wake_preference(self):
+        for exe in self.button_bins:
+            for case in range(38, 45):
+                with self.subTest(board=exe.name, case=case):
+                    self.run_case(case, exe)
+
     def test_wake_during_playback_interrupts_once_unless_muted(self):
         for case in (36, 37):
             self.run_case(case, self.wake_call_binary)

@@ -548,7 +548,7 @@ call ends: after the idle limit in a quiet room, up to the length limit while
 speech keeps it going. Turning listening off hangs the call up. It's off in
 every board overlay.
 
-On the Home Assistant Voice Preview Edition, opt into hands-free calls by
+On the Home Assistant Voice Preview Edition and Seeed reSpeaker Lite, opt into hands-free calls by
 setting `CONFIG_MUSE_WAKEWORD_ENABLE=y`, `CONFIG_MUSE_REALTIME_VOICE=y` and
 `CONFIG_MUSE_WAKEWORD_STARTS_CALL=y` in the build configuration. Enable
 listening with `>wake.on` over USB. Say “Hey Muse” and wait for the call to
@@ -566,6 +566,21 @@ If background noise keeps calls open, try `CONFIG_HOMEHUB_CALL_NOISE_GATE=y`.
 It uses `CONFIG_HOMEHUB_WAKE_SPEECH_RMS` for live calls, including button
 calls. After 240 ms below the threshold it sends silence until speech resumes.
 Raise the threshold to suppress more noise or lower it if soft speech cuts out.
+
+These two builds also support independent options, both off by default.
+They require `CONFIG_MUSE_WAKEWORD_ENABLE=y`.
+
+- `CONFIG_MUSE_WAKEWORD_BUTTON_TOGGLE=y` lets you toggle listening without
+  USB. When connected, idle and unmuted, tap the talk button twice, less
+  than 400 ms apart. Use the centre button on Voice PE and the configured
+  talk button on the Lite. The light flashes green for on or red for off.
+  Single taps wait for the second tap. Holding for 300 ms or longer still
+  records a note, including the first 300 ms. During a call a press hangs up.
+- `CONFIG_MUSE_WAKEWORD_DEFAULT_ON=y` starts local detection after pairing
+  when there is no saved choice. Explicit off persists through restarts.
+  An owner reset clears the choice. Older firmware erased the preference
+  on disable, so installing a default-on build can enable listening on
+  upgrade. A false wake can start a live call and send microphone audio.
 
 On the screenless reSpeaker XVF3800 the profile compiles the wake word in,
 and listening is turned on over USB: the web flasher's Device settings, or

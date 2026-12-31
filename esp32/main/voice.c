@@ -138,6 +138,9 @@ static void dial_task(void *arg) {
     int64_t save_at = 0;
     for (;;) {
         vTaskDelay(pdMS_TO_TICKS(DIAL_POLL_MS));
+#if CONFIG_MUSE_WAKEWORD_BUTTON_TOGGLE
+        wake_word_button_poll();
+#endif
         int steps = voice_board_dial_steps();
         if (steps) {
             atomic_store(&s_vol_ram, false);   // the user's own turn: saved below
@@ -171,13 +174,13 @@ static bool pressed_again(TickType_t wait) {
 // *held gets those captured up to the release (the tail after it doesn't
 // count toward the minimum, as in mg_turn), and *released whether the
 // release came.
-static size_t record(bool wake_triggered, size_t *held, bool *released) {
+static size_t record(bool wake_triggered, size_t *held, bool *released, size_t prefix) {
     static int16_t chunk[CAPTURE_CHUNK];
     *held = 0;
     *released = false;
     // A hands-free turn's mic is already on (kept from the listen).
-    if (!wake_triggered && voice_board_mic_start() != ESP_OK) return 0;
-    size_t samples = 0;
+    if (!wake_triggered && !prefix && voice_board_mic_start() != ESP_OK) return 0;
+    size_t samples = *held = prefix;
     size_t limit = CAPTURE_MAX;
     int64_t stop_at = 0;
 #if VOICE_WAKE_WORD
@@ -645,6 +648,46 @@ static bool wake_speech_follows(void) {
 }
 #endif
 
+#if CONFIG_MUSE_WAKEWORD_BUTTON_TOGGLE
+// Classify a real button press before opening a network turn. Use the
+// existing local pre-roll to preserve the first syllable of a held note.
+static size_t button_prefix(void) {
+    static int16_t pcm[CAPTURE_CHUNK];
+    wake_word_reset();
+    if (voice_board_mic_start() != ESP_OK) return 0;
+    size_t count = 0;
+    while (count < VOICE_MIC_RATE * CAPTURE_MIN_MS / 1000) {
+        voice_evt_t evt;
+        if (xQueueReceive(s_events, &evt, 0) == pdTRUE && evt == EVT_RELEASE) {
+            voice_board_mic_stop();
+            wake_word_reset();
+            bool second = pressed_again(pdMS_TO_TICKS(400));
+            if (voice_board_muted() || link_pairing_confirmation_required() || !muse_chat_ready()) return 0;
+            if (second) {
+                if (xQueueReceive(s_events, &evt, pdMS_TO_TICKS(CAPTURE_MIN_MS)) == pdTRUE &&
+                    evt == EVT_RELEASE && !voice_board_muted() && !link_pairing_confirmation_required()) {
+                    wake_word_button_request();
+                }
+            }
+#if CONFIG_MUSE_REALTIME_VOICE
+            else if (muse_voice_call_ready()) run_call();
+#endif
+            return 0;
+        }
+        int peak;
+        size_t n = voice_board_mic_read(pcm, CAPTURE_CHUNK, &peak);
+        if (!n || voice_board_muted()) {
+            voice_board_mic_stop();
+            wake_word_reset();
+            return 0;
+        }
+        wake_word_note_audio(pcm, n);
+        count += n;
+    }
+    return count;   // mic stays on for record()
+}
+#endif
+
 // A turn over Wi-Fi: a voice note and its reply, or a tap's call. Returns
 // true if a new press interrupted it. A turn the wake word started has no
 // release, so a short capture there is a failed mic, never a tap.
@@ -671,7 +714,29 @@ static bool wifi_turn(void) {
         return false;
     }
 #endif
+    size_t prefix = 0;
+#if CONFIG_MUSE_WAKEWORD_BUTTON_TOGGLE
+    if (!s_wake_triggered && wake_word_available()) {
+        prefix = button_prefix();
+        if (!prefix) {
+            led_status_set_voice(LED_VOICE_IDLE);
+            return false;
+        }
+    }
+#endif
     muse_chat_turn_begin();
+#if CONFIG_MUSE_WAKEWORD_BUTTON_TOGGLE
+    if (prefix) {
+        const int16_t *pcm;
+        size_t n = wake_word_take_preroll(&pcm);
+        if (n != prefix || voice_board_muted() || muse_chat_turn_audio_wait(pcm, n, 500) != n) {
+            voice_board_mic_stop();
+            muse_chat_turn_cancel();
+            led_status_set_voice(LED_VOICE_IDLE);
+            return false;
+        }
+    }
+#endif
 #if VOICE_WAKE_WORD
     // A hands-free note goes up only while listening is on: turned off, the
     // session sends no more of it, even once its end is queued.
@@ -679,7 +744,7 @@ static bool wifi_turn(void) {
 #endif
     size_t held;
     bool released;
-    size_t samples = record(s_wake_triggered, &held, &released);
+    size_t samples = record(s_wake_triggered, &held, &released, prefix);
 #if VOICE_WAKE_WORD
     if (s_wake_triggered && !wake_word_turn_wanted()) {
         muse_chat_turn_cancel();
