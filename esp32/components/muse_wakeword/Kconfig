@@ -147,8 +147,8 @@ menu "Muse wake word"
             Muse replies to a gadget in text: a voice note is answered by
             captions, in silence, and only a live voice call is spoken. With
             this on, saying "Hey Muse" asks for a hands-free call
-            in place of the voice note. Voice PE uses the same echo
-            cancellation and mute handling as a button-started call.
+            in place of the voice note. On Voice PE and reSpeaker Lite,
+            wake calls use half duplex for local wake interruption.
             The call ends on a press, after the idle limit
             (CONFIG_MUSE_REALTIME_VOICE_IDLE_S) or at the length limit
             (CONFIG_MUSE_REALTIME_VOICE_MAX_S).
