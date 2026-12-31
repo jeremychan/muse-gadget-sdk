@@ -1118,8 +1118,9 @@ class VoicePeCallLoop(unittest.TestCase):
 
     def test_wake_call_disable_failure_and_playback_interruption(self):
         exe = Path(self.tmp.name) / 'wake_call'
-        build([[*self.wake_cmd, '-DCONFIG_MUSE_WAKEWORD_STARTS_CALL=1', '-o', str(exe)]])
-        for case in (33, 34, 36, 37):
+        build([[*self.wake_cmd, '-DCONFIG_MUSE_WAKEWORD_STARTS_CALL=1',
+                '-DCONFIG_MUSE_REALTIME_VOICE_AEC_DUPLEX=1', '-o', str(exe)]])
+        for case in (33, 34, 36, 37, 45):
             self.run_case(case, exe)
 
     def test_hands_free_wait_with_no_press_is_idle_and_a_failed_mic_backs_off(self):

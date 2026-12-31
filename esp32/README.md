@@ -581,11 +581,11 @@ connect before speaking. Even a false wake starts streaming once connected.
 The button, hardware mute switch or `>wake.off` ends a wake-started call.
 If calling is unavailable, the wake is dropped without sending a voice note.
 
-In a wake-started half-duplex call, say “Hey Muse” again during playback
+Wake-started calls use half duplex. In half-duplex calls with listening enabled, say “Hey Muse” again during playback
 to cancel that reply. Wait for the speaker to stop and the listening light
 to return before asking the next question. The detector runs locally during
 playback. Audio from this interval is discarded, including the wake phrase.
-To force half duplex, disable `CONFIG_MUSE_REALTIME_VOICE_AEC_DUPLEX`.
+To use half duplex for button calls too, disable `CONFIG_MUSE_REALTIME_VOICE_AEC_DUPLEX`.
 
 On the screenless reSpeaker XVF3800 the profile compiles the wake word in,
 and listening is turned on over USB: the web flasher's Device settings, or

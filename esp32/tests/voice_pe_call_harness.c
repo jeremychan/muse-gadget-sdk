@@ -108,6 +108,8 @@ void *heap_caps_malloc_prefer(size_t size, size_t num, ...) { (void)num; return 
 /* ---- The board, LEDs, settings ---- */
 
 static bool s_muted;
+static bool s_pause;
+bool muse_voice_call_reply_done(void) { return !s_pause; }
 static bool s_test_reply, s_played, s_flush_reply;
 static int s_interrupts;
 void muse_voice_call_barge_in(void) { s_interrupts++; s_flush_reply = true; }
@@ -157,7 +159,7 @@ bool voice_board_muted(void)
     }
     return m;
 }
-bool voice_board_echo_cancelled(void) { return false; }
+bool voice_board_echo_cancelled(void) { return s_pause; }
 void voice_board_set_volume(int percent) { (void)percent; }
 int voice_board_dial_steps(void) { return 0; }
 esp_err_t voice_board_init(void) { return ESP_OK; }
@@ -231,7 +233,7 @@ void muse_voice_call_end(void) { s_end_calls++; }
 bool muse_voice_call_audio(const int16_t *pcm, size_t frames)
 {
     (void)pcm; (void)frames;
-    if (s_test_reply) assert(s_reads >= 21);  /* no playback or wake sent */
+    if (s_test_reply) assert(s_reads >= (s_pause ? 36 : 21));  /* no playback or wake sent */
     s_audio_calls++;
     if (s_test_noise) {
         int expected = s_reads == 3 || s_reads == 17 ? 3000 : s_reads >= 4 && s_reads < 15 ? 300 : 0;
@@ -379,7 +381,7 @@ bool ww_runner_ok(ww_runner_t *r) { return r != NULL; }
 ww_event_t ww_runner_feed(ww_runner_t *r, const int16_t *pcm, size_t frames)
 {
     (void)pcm; (void)frames;
-    if (s_test_reply && s_played && s_reads >= 6) return WW_EVENT_WAKE;
+    if (s_test_reply && s_played && s_reads >= (s_pause ? 36 : 6)) return WW_EVENT_WAKE;
     return ++r->fed == s_wake_at ? WW_EVENT_WAKE : WW_EVENT_NONE;
 }
 
@@ -807,6 +809,13 @@ int main(int argc, char **argv)
         return 0;
 #endif
 #if CONFIG_MUSE_WAKEWORD_ENABLE
+    } else if (which == 45) {
+        listening_on();
+        s_test_reply = s_pause = true;
+        s_mute_on_read = 60;
+        hands_free_turn();
+        assert(s_interrupts == 1 && s_audio_calls && !s_led_listening);
+        return 0;
     } else if (which == 36 || which == 37) {
         listening_on();
         s_test_reply = true;
