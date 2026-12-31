@@ -538,20 +538,13 @@ sleeps, so battery life is much shorter.
 [`components/muse_wakeword/README.md`](components/muse_wakeword/README.md)
 has the details and costs.
 
-Voice PE and reSpeaker Lite also support independent options, both off by default.
-They require `CONFIG_MUSE_WAKEWORD_ENABLE=y`.
-
-- `CONFIG_MUSE_WAKEWORD_BUTTON_TOGGLE=y` lets you toggle listening without
-  USB. When connected, idle and unmuted, tap the talk button twice, less
-  than 400 ms apart. Use the centre button on Voice PE and the configured
-  talk button on the Lite. The light flashes green for on or red for off.
-  Single taps wait for the second tap. Holding for 300 ms or longer still
-  records a note, including the first 300 ms. During a call a press hangs up.
-- `CONFIG_MUSE_WAKEWORD_DEFAULT_ON=y` starts local detection after pairing
-  when there is no saved choice. Explicit off persists through restarts.
-  An owner reset clears the choice. Older firmware erased the preference
-  on disable, so installing a default-on build can enable listening on
-  upgrade. A false wake can send microphone audio to Muse.
+On Voice PE and reSpeaker Lite with `CONFIG_MUSE_WAKEWORD_ENABLE=y`,
+`CONFIG_MUSE_WAKEWORD_BUTTON_TOGGLE=y` lets you toggle listening without
+USB. When connected, idle and unmuted, tap the talk button twice, less
+than 400 ms apart. Use the centre button on Voice PE and the configured
+talk button on the Lite. The light flashes green for on or red for off.
+Single taps wait for the second tap. Holding for 300 ms or longer still
+records a note, including the first 300 ms. During a call a press hangs up.
 
 Muse answers a voice note in text, so a wake-word note gets captions in
 silence. To have Muse answer aloud, add `MUSE_CALLS=1`
