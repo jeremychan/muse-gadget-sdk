@@ -73,7 +73,8 @@ BOOT is the tiny button to the right of USB-C, marked **B**; **R** is RESET.
   XIAO BOOT has its setup role: a five-second hold forgets pairing and Wi-Fi.
 - The larger board's Usr button is not handled by this profile.
 - XMOS initializes the codec and owns amplifier/headphone routing. The
-  speaker path converts the player's 48 kHz stereo stream to 16 kHz.
+  speaker path converts 48 kHz stereo to 16 kHz on the default image and
+  passes it through unchanged on the 48 kHz image.
 
 Tested on hardware with XMOS 1.0.9: boot, 8 MB PSRAM, microphone samples,
 physical pairing confirmation, Wi-Fi, Muse connection, push-to-talk and

@@ -133,15 +133,24 @@ esp_err_t i2c_master_receive(void *h, uint8_t *data, size_t n, int timeout) {
     command = 0; return read_error;
 }
 esp_err_t i2s_new_channel(const i2s_chan_config_t *cfg, void **out, void **in) {
-    (void)cfg; *out = &tx; *in = &rx; return 0;
+    assert(cfg->dma_desc_num == 6 && cfg->dma_frame_num == (RATIO == 3 ? 480 : 320));
+    *out = &tx; *in = &rx; return 0;
 }
 esp_err_t i2s_channel_init_std_mode(void *h, const i2s_std_config_t *cfg) {
     assert(h == &rx || h == &tx); assert(cfg->clk_cfg == 16000 * RATIO); return 0;
 }
 esp_err_t i2s_channel_enable(void *h) { assert(h == &rx || h == &tx); return 0; }
 esp_err_t i2s_channel_disable(void *h) { assert(h == &rx); return 0; }
+static int partial;
 esp_err_t i2s_channel_read(void *h, void *out, size_t n, size_t *got, int timeout) {
     (void)timeout; assert(h == &rx && n <= 320 * 8 * RATIO);
+    if (partial) {
+        assert(n == (partial == 1 ? 24 : 16));
+        *got = partial++ == 1 ? 8 : 16;
+        memset(out, 0, *got);
+        ((int32_t *)out)[0] = 3 << 16;
+        return ESP_OK;
+    }
     int32_t *pcm = out;
     const int32_t left[] = {INT32_C(0x7fff1234), INT32_MIN, INT32_C(0x0001ffff), -1};
     for (size_t i = 0; i < n / 8; i++) { pcm[2*i] = left[(i / RATIO) % 4]; pcm[2*i+1] = INT32_MAX; }
@@ -172,6 +181,10 @@ int main(int argc, char **argv) {
         assert(pcm[0] == 32767 && pcm[1] == -32768 && pcm[2] == 1 && pcm[3] == -1);
         if (RATIO == 3) assert(pcm[4] == 3);
         for (int i = 320; i < 324; i++) assert(pcm[i] == 42);
+        if (RATIO == 3) {
+            partial = 1;
+            assert(voice_board_mic_read(pcm, 1, &peak) == 1 && partial == 3 && pcm[0] == 2);
+        }
         voice_board_mic_stop(); assert(voice_board_mic_read(pcm, 4, &peak) == 0);
     } else if (!strcmp(argv[1], "speaker")) {
         int32_t pcm[99 * 2];
