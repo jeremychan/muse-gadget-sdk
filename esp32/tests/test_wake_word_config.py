@@ -223,7 +223,7 @@ int main(void) {
         self.assertIn("wake_word_turn_wanted() && wake_word_start()", call)
         self.assertEqual(voice.count("wake_word_stop()"), 1)
 
-    def test_only_the_usb_console_turns_it_on(self):
+    def test_only_local_controls_turn_listening_on(self):
         glue = code(read("main", "wake_word.c"))
         console = c_function(glue, "bool wake_word_console(const char *line)")
         self.assertIn('set_enabled(!strcmp(line, "wake.on"))', console)
@@ -235,7 +235,7 @@ int main(void) {
         self.assertIn("if (wake_word_console(line)) return true;",
                       c_function(code(read("main", "sdk_token_console.c")), "bool sdk_token_console_command(const char *line)"))
         # Only a physical shortcut can request a local change outside USB.
-        self.assertIn("wake_word_button_request();", code(read("main", "voice.c")))
+        self.assertIn("wake_word_button_request(action);", code(read("main", "voice.c")))
         self.assertNotIn("wake_word_button_request", code(read("main", "app.c")))
         for name in ("app.c", "voice.c", "wake_word.c"):
             self.assertNotIn("wake_word_toggle", code(read("main", name)), name)

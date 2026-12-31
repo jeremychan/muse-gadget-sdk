@@ -268,18 +268,26 @@ static bool set_enabled(bool on) {
 // The voice stack lives in PSRAM. Only the internal-stack dial task writes
 // NVS. A disable or owner change cancels any pending enable.
 static atomic_bool s_button_pending;
-static atomic_uint s_button_generation;
+static wake_button_t s_button;
 
-void wake_word_button_request(void) {
-    atomic_store(&s_button_generation, atomic_load(&s_disables));
+wake_button_t wake_word_button_begin(void) {
+    unsigned generation = atomic_load(&s_disables);
+    return (wake_button_t){generation, !atomic_load(&s_enabled)};
+}
+
+void wake_word_button_request(wake_button_t action) {
+    set_lock();
+    s_button = action;
     atomic_store(&s_button_pending, true);
+    set_unlock();
 }
 
 void wake_word_button_poll(void) {
-    if (!atomic_exchange(&s_button_pending, false)) return;
+    if (!atomic_load(&s_button_pending)) return;
     set_lock();
-    if (atomic_load(&s_button_generation) == atomic_load(&s_disables) && !voice_board_muted()) {
-        if (!set_enabled_locked(!atomic_load(&s_enabled))) ESP_LOGW(TAG, "button preference not saved");
+    atomic_store(&s_button_pending, false);
+    if (s_button.generation == atomic_load(&s_disables) && !voice_board_muted()) {
+        if (!set_enabled_locked(s_button.enable)) ESP_LOGW(TAG, "button preference not saved");
     }
     set_unlock();
 }
