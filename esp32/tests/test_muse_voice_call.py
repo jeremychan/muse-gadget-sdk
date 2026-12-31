@@ -1133,7 +1133,7 @@ class VoicePeCallLoop(unittest.TestCase):
             build([[*self.wake_cmd, '-DCONFIG_MUSE_WAKEWORD_BUTTON_TOGGLE=1',
                     f'-DCONFIG_HOMEHUB_VOICE_BOARD_{board}=1',
                     '-o', str(exe)]])
-            for case in range(39, 45):
+            for case in (*range(39, 45), 46, 47, 48):
                 with self.subTest(board=exe.name, case=case):
                     self.run_case(case, exe)
 

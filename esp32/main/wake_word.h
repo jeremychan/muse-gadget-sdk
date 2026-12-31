@@ -52,7 +52,12 @@ bool wake_word_available(void);
 
 // Local physical shortcut only. Request from voice, poll on the dial task.
 #if CONFIG_MUSE_WAKEWORD_BUTTON_TOGGLE
-void wake_word_button_request(void);
+typedef struct {
+    unsigned generation;
+    bool enable;
+} wake_button_t;
+wake_button_t wake_word_button_begin(void);
+void wake_word_button_request(wake_button_t action);
 void wake_word_button_poll(void);
 #endif
 

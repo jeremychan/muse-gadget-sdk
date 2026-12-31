@@ -1675,12 +1675,16 @@ static bool voice_render(void) {
     int volume = s_volume;
     bool show_volume = esp_timer_get_time() < s_volume_until;
     bool wake_on = s_wake_on;
-    bool show_wake = esp_timer_get_time() < s_wake_until;
+    int64_t remaining = s_wake_until - esp_timer_get_time();
+    bool show_wake = remaining > 0;
     xSemaphoreGive(s_mutex);
     if (show_wake) {
 #if CONFIG_MUSE_WAKEWORD_BUTTON_TOGGLE
         cue_covered();
-        ring_fill(wake_on ? COLOR_GREEN : COLOR_RED);
+        // Two short pulses distinguish the shortcut from speech and errors.
+        int64_t ms = VOICE_VOLUME_MS - remaining / 1000;
+        bool pulse = ms < 160 || (ms >= 260 && ms < 420);
+        ring_fill(pulse ? (wake_on ? COLOR_GREEN : COLOR_RED) : COLOR_OFF);
 #else
         // Listening on: the whole ring blue. Off: one blue LED at the top (a
         // single LED goes dark).

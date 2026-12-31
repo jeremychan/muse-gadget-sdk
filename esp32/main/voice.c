@@ -611,26 +611,34 @@ static bool wake_speech_follows(void) {
 #if CONFIG_MUSE_WAKEWORD_BUTTON_TOGGLE
 // Classify a real button press before opening a network turn. Use the
 // existing local pre-roll to preserve the first syllable of a held note.
-static size_t button_prefix(void) {
+// Negative means capture failed, zero means the gesture was handled locally.
+static int button_prefix(void) {
+    wake_button_t action = wake_word_button_begin();
+    bool second = false;
     static int16_t pcm[CAPTURE_CHUNK];
     wake_word_reset();
-    if (voice_board_mic_start() != ESP_OK) return 0;
+    if (voice_board_mic_start() != ESP_OK) return -1;
     size_t count = 0;
     while (count < VOICE_MIC_RATE * CAPTURE_MIN_MS / 1000) {
         voice_evt_t evt;
         if (xQueueReceive(s_events, &evt, 0) == pdTRUE && evt == EVT_RELEASE) {
             voice_board_mic_stop();
             wake_word_reset();
-            bool second = pressed_again(pdMS_TO_TICKS(400));
             if (voice_board_muted() || link_pairing_confirmation_required() || !muse_chat_ready()) return 0;
             if (second) {
-                if (xQueueReceive(s_events, &evt, pdMS_TO_TICKS(CAPTURE_MIN_MS)) == pdTRUE &&
-                    evt == EVT_RELEASE && !voice_board_muted() && !link_pairing_confirmation_required()) {
-                    wake_word_button_request();
-                }
+                wake_word_button_request(action);
+                return 0;
+            }
+            second = pressed_again(pdMS_TO_TICKS(400));
+            if (voice_board_muted() || link_pairing_confirmation_required() || !muse_chat_ready()) return 0;
+            if (second) {
+                // Classify the second press too. A hold starts a fresh note.
+                if (voice_board_mic_start() != ESP_OK) return -1;
+                count = 0;
+                continue;
             }
 #if CONFIG_MUSE_REALTIME_VOICE
-            else if (muse_voice_call_ready()) run_call();
+            if (muse_voice_call_ready()) run_call();
 #endif
             return 0;
         }
@@ -639,7 +647,7 @@ static size_t button_prefix(void) {
         if (!n || voice_board_muted()) {
             voice_board_mic_stop();
             wake_word_reset();
-            return 0;
+            return n ? 0 : -1;
         }
         wake_word_note_audio(pcm, n);
         count += n;
@@ -664,7 +672,9 @@ static bool wifi_turn(void) {
     size_t prefix = 0;
 #if CONFIG_MUSE_WAKEWORD_BUTTON_TOGGLE
     if (!s_wake_triggered && wake_word_available()) {
-        prefix = button_prefix();
+        int captured = button_prefix();
+        if (captured < 0) return fail("microphone unavailable");
+        prefix = (size_t)captured;
         if (!prefix) {
             led_status_set_voice(LED_VOICE_IDLE);
             return false;
