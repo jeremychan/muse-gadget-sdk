@@ -61,7 +61,7 @@ See [the flashing guide](../AGENTS.md#flash) for identification and backup steps
 
 In Muse, turn on **Allow community devices** (Settings > Devices > Developer mode)
 and add
-`MuseGadget-respeaker-XXXXXX`. Press XIAO BOOT when prompted, then finish
+`MuseGadget-respeaker-XXXXXX`. Press the configured talk button (XIAO BOOT by default) when prompted, then finish
 Wi-Fi setup. With the XIAO's silver label facing you and USB-C at the top,
 BOOT is the tiny button to the right of USB-C, marked **B**; **R** is RESET.
 
@@ -74,6 +74,7 @@ BOOT is the tiny button to the right of USB-C, marked **B**; **R** is RESET.
 - For the exposed **Usr** button instead of XIAO BOOT, set
   `CONFIG_HOMEHUB_BUTTON_GPIO=3` and `CONFIG_HOMEHUB_BUTTON_LABEL="Usr"`
   before a fresh build. D2 (GPIO3) is active low on the tested board.
+  GPIO3 is a strapping pin. Leave Usr released during power-up and reset.
   This moves pairing, push-to-talk and the five-second setup reset together.
   The hardware Mute button is unchanged.
 - XMOS initializes the codec and owns amplifier/headphone routing. The
