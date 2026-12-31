@@ -1156,6 +1156,15 @@ class VoicePeCallLoop(unittest.TestCase):
     def test_the_ring_shows_listening_only_while_it_listens(self):
         self.run_case(25, self.wake_binary)
 
+    def test_saved_preference_overrides_wake_default(self):
+        for board in ('VOICE_PE', 'RESPEAKER_LITE'):
+            for default in (0, 1):
+                with self.subTest(board=board, default=default):
+                    exe = Path(self.tmp.name) / f'{board}_{default}'
+                    build([[*self.wake_cmd, f'-DCONFIG_HOMEHUB_VOICE_BOARD_{board}=1',
+                            f'-DCONFIG_MUSE_WAKEWORD_DEFAULT_ON={default}', '-o', str(exe)]])
+                    self.run_case(38, exe)
+
     def test_wake_off_that_isnt_saved_says_so_and_status_reads_the_saved_setting(self):
         out = self.run_case(26, self.wake_binary)
         self.assertIn("@wake error: the setting couldn't be saved\n", out)
