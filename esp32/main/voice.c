@@ -333,6 +333,10 @@ static void run_call(void) {
     static int16_t pcm[REPLY_CHUNK];
     char text[96] = "";
     muse_vc_gate_t gate;
+#if VOICE_WAKE_WORD && CONFIG_MUSE_WAKEWORD_STARTS_CALL
+    bool detecting_reply = false;
+    bool interrupted = false;
+#endif
     bool duplex = call_full_duplex();
     muse_vc_gate_init(&gate, duplex, CALL_TAIL_US);
     bool live = false, hung_up = false, ended = false;
@@ -354,7 +358,31 @@ static void run_call(void) {
         // The mute switch is read after the capture and before anything is
         // handed on: a chunk captured while the switch went on is dropped.
         bool muted = voice_board_muted();
-        if (got && !muted && live && !hung_up && muse_vc_gate_mic_open(&gate, now)) {
+#if VOICE_WAKE_WORD && CONFIG_MUSE_WAKEWORD_STARTS_CALL
+        // A disable, even followed by a quick re-enable, ends this wake's consent.
+        if (s_wake_triggered && !wake_word_turn_wanted()) muted = true;
+#endif
+        bool mic_open = muse_vc_gate_mic_open(&gate, now);
+#if VOICE_WAKE_WORD && CONFIG_MUSE_WAKEWORD_STARTS_CALL
+        // During half-duplex playback only the local wake detector hears
+        // these samples. Never send its pre-roll or re-arm a disabled wake.
+        if (s_wake_triggered && !duplex && got && !muted && live && !hung_up && !mic_open) {
+            if (!detecting_reply) {
+                wake_word_reset();
+                detecting_reply = true;
+            }
+            if (!interrupted && wake_word_feed(chunk, got) && wake_word_turn_wanted()) {
+                interrupted = true;
+                muse_voice_call_barge_in();  // the session flushes queued playback below
+                ESP_LOGI(TAG, "call: wake word interrupted reply");
+            }
+        } else if (detecting_reply) {
+            wake_word_reset();
+            detecting_reply = false;
+            interrupted = false;
+        }
+#endif
+        if (got && !muted && live && !hung_up && mic_open) {
             muse_voice_call_audio(chunk, got);
             led_status_set_level(peak / 12000.0f);
         }
@@ -613,6 +641,19 @@ static bool wifi_turn(void) {
     led_status_set_level(0);
     led_status_set_voice(LED_VOICE_LISTENING);
 #if VOICE_WAKE_WORD
+#if CONFIG_MUSE_WAKEWORD_STARTS_CALL
+    if (s_wake_triggered) {
+        // The listener left the mic running for a note. Calls own their
+        // capture and never send the listener's pre-roll.
+        voice_board_mic_stop();
+        if (wake_word_turn_wanted() && !voice_board_muted() && muse_voice_call_ready()) {
+            run_call();
+        } else {
+            led_status_set_voice(LED_VOICE_IDLE);
+        }
+        return false;
+    }
+#endif
     if (s_wake_triggered && !wake_speech_follows()) {
         led_status_set_voice(LED_VOICE_IDLE);
         return false;

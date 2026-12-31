@@ -308,7 +308,7 @@ int main(void) {
         kconfig = read("components", "muse_wakeword", "Kconfig")
         block = kconfig[kconfig.index("config MUSE_WAKEWORD_STARTS_CALL") :]
         block = block[: block.index("help")]
-        self.assertIn("depends on MUSE_ENABLED && MUSE_REALTIME_VOICE", block)
+        self.assertIn("depends on (MUSE_ENABLED || HOMEHUB_VOICE_BOARD_VOICE_PE || HOMEHUB_VOICE_BOARD_RESPEAKER_LITE) && MUSE_REALTIME_VOICE", block)
         self.assertIn("default n", block)
         glue = code(read("components", "muse", "muse_wakeword_glue.c"))
         tick = c_function(glue, "static void tick(const muse_wakeword_input_t *in)")
