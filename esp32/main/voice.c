@@ -354,8 +354,11 @@ static void run_call(void) {
         int peak = 0;
         size_t got = voice_board_mic_read(chunk, CAPTURE_CHUNK, &peak);
         int64_t now = esp_timer_get_time();
+        // The mute switch is read after the capture and before anything is
+        // handed on: a chunk captured while the switch went on is dropped.
+        bool muted = voice_board_muted();
+        if (got && !muted && live && !hung_up && muse_vc_gate_mic_open(&gate, now)) {
 #if CONFIG_HOMEHUB_CALL_NOISE_GATE
-        if (got && live && !hung_up && muse_vc_gate_mic_open(&gate, now)) {
             int64_t energy = 0;
             for (size_t i = 0; i < got; ++i) energy += (int64_t)chunk[i] * chunk[i];
             const int64_t threshold = CONFIG_HOMEHUB_CALL_NOISE_RMS;
@@ -366,12 +369,7 @@ static void run_call(void) {
                 memset(chunk, 0, got * sizeof(*chunk));
                 peak = 0;
             }
-        }
 #endif
-        // The mute switch is read after the capture and before anything is
-        // handed on: a chunk captured while the switch went on is dropped.
-        bool muted = voice_board_muted();
-        if (got && !muted && live && !hung_up && muse_vc_gate_mic_open(&gate, now)) {
             muse_voice_call_audio(chunk, got);
             led_status_set_level(peak / 12000.0f);
         }
