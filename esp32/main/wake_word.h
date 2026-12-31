@@ -22,8 +22,7 @@
 // provides that header's opt-in API (muse_wakeword_set_enabled and friends)
 // and muse_settings.h's wake word setting.
 //
-// Personal Voice PE and reSpeaker Lite builds can select a default for a
-// missing choice and a local double-press shortcut. Otherwise:
+// The rules are the full UI's:
 // - Listening is off until someone at the device turns it on: "wake.on" on
 //   the USB console (the web flasher's Device settings sends it). The choice
 //   is the full UI's own setting (NVS "muse"/"ww_on", default off), kept
@@ -50,12 +49,6 @@ bool wake_word_init(void);
 
 // Init succeeded and the model runs.
 bool wake_word_available(void);
-
-// Local physical shortcut only. Request from voice, poll on the dial task.
-#if CONFIG_MUSE_WAKEWORD_BUTTON_TOGGLE
-void wake_word_button_request(void);
-void wake_word_button_poll(void);
-#endif
 
 // The opt-in: true while the device should listen.
 bool wake_word_enabled(void);

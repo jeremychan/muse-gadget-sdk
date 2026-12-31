@@ -184,7 +184,7 @@ int main(void) {
         # The full UI's own key (components/muse/muse_settings.c): off unless set.
         reader = c_function(glue, "bool muse_settings_wakeword_on(void)")
         self.assertIn("nvs_open(MUSE_SETTINGS_NS, NVS_READONLY", reader)
-        self.assertIn("err = nvs_get_u8(h, MUSE_SETTINGS_KEY_WAKEWORD, &on)", reader)
+        self.assertIn("nvs_get_u8(h, MUSE_SETTINGS_KEY_WAKEWORD, &on) != ESP_OK) on = 0", reader)
         writer = c_function(glue, "static bool store_wakeword(bool on)")
         self.assertIn("nvs_set_u8(h, MUSE_SETTINGS_KEY_WAKEWORD, 1) : nvs_erase_key(h, MUSE_SETTINGS_KEY_WAKEWORD)", writer)
         self.assertIn("(void)store_wakeword(on);", c_function(glue, "void muse_settings_set_wakeword_on(bool on)"))
@@ -233,9 +233,7 @@ int main(void) {
         self.assertEqual(sorted(callers), ["sdk_token_console.c", "wake_word.c"])
         self.assertIn("if (wake_word_console(line)) return true;",
                       c_function(code(read("main", "sdk_token_console.c")), "bool sdk_token_console_command(const char *line)"))
-        # Only a physical shortcut can request a local change outside USB.
-        self.assertIn("wake_word_button_request();", code(read("main", "voice.c")))
-        self.assertNotIn("wake_word_button_request", code(read("main", "app.c")))
+        # No gesture, and nothing on the voice path, turns it on.
         for name in ("app.c", "voice.c", "wake_word.c"):
             self.assertNotIn("wake_word_toggle", code(read("main", name)), name)
             self.assertNotIn("wake_word_note_mute", code(read("main", name)), name)
@@ -300,7 +298,7 @@ int main(void) {
         voice = code(read("main", "voice.c"))
         wait = c_function(voice, "static wake_wait_t wake_word_wait(void)")
         self.assertIn("!wake_word_enabled()", wait)
-        record = c_function(voice, "static size_t record(bool wake_triggered, size_t *held, bool *released, size_t prefix)")
+        record = c_function(voice, "static size_t record(bool wake_triggered, size_t *held, bool *released)")
         self.assertIn("if (wake_triggered && !wake_word_turn_wanted()) break;", record)
         self.assertIn("CONFIG_MUSE_WAKEWORD_END_SILENCE_MS", record)
 

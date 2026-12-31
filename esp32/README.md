@@ -562,26 +562,6 @@ to return before asking the next question. The detector runs locally during
 playback. Audio from this interval is discarded, including the wake phrase.
 To force half duplex, disable `CONFIG_MUSE_REALTIME_VOICE_AEC_DUPLEX`.
 
-If background noise keeps calls open, try `CONFIG_HOMEHUB_CALL_NOISE_GATE=y`.
-It uses `CONFIG_HOMEHUB_WAKE_SPEECH_RMS` for live calls, including button
-calls. After 240 ms below the threshold it sends silence until speech resumes.
-Raise the threshold to suppress more noise or lower it if soft speech cuts out.
-
-These two builds also support independent options, both off by default.
-They require `CONFIG_MUSE_WAKEWORD_ENABLE=y`.
-
-- `CONFIG_MUSE_WAKEWORD_BUTTON_TOGGLE=y` lets you toggle listening without
-  USB. When connected, idle and unmuted, tap the talk button twice, less
-  than 400 ms apart. Use the centre button on Voice PE and the configured
-  talk button on the Lite. The light flashes green for on or red for off.
-  Single taps wait for the second tap. Holding for 300 ms or longer still
-  records a note, including the first 300 ms. During a call a press hangs up.
-- `CONFIG_MUSE_WAKEWORD_DEFAULT_ON=y` starts local detection after pairing
-  when there is no saved choice. Explicit off persists through restarts.
-  An owner reset clears the choice. Older firmware erased the preference
-  on disable, so installing a default-on build can enable listening on
-  upgrade. A false wake can start a live call and send microphone audio.
-
 On the screenless reSpeaker XVF3800 the profile compiles the wake word in,
 and listening is turned on over USB: the web flasher's Device settings, or
 `wake.on` on the console (its [setup guide](devices/seeed-respeaker-xvf3800.md) has the details).

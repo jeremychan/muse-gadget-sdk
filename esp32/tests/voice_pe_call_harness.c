@@ -108,7 +108,6 @@ void *heap_caps_malloc_prefer(size_t size, size_t num, ...) { (void)num; return 
 /* ---- The board, LEDs, settings ---- */
 
 static bool s_muted;
-static bool s_test_noise;
 static bool s_test_reply, s_played, s_flush_reply;
 static int s_interrupts;
 void muse_voice_call_barge_in(void) { s_interrupts++; s_flush_reply = true; }
@@ -142,9 +141,6 @@ size_t voice_board_mic_read(int16_t *pcm, size_t frames, int *peak)
     if (s_on_read) s_on_read(s_reads);
     bool quiet = s_quiet_from >= 0 && s_reads >= s_quiet_from;
     for (size_t i = 0; i < frames; i++) pcm[i] = quiet ? 0 : (int16_t)(i % 2 ? 3000 : -3000);
-    if (s_test_noise && s_reads != 3 && s_reads != 17) {
-        for (size_t i = 0; i < frames; i++) pcm[i] /= 10;
-    }
     *peak = 3000;
     s_read_muted = s_muted;
     return frames;
@@ -232,10 +228,6 @@ bool muse_voice_call_audio(const int16_t *pcm, size_t frames)
 {
     (void)pcm; (void)frames;
     if (s_test_reply) assert(s_reads >= 21);  /* no playback or wake sent */
-    if (s_test_noise) {
-        int expected = s_reads == 3 || s_reads == 17 ? 3000 : s_reads >= 4 && s_reads < 15 ? 300 : 0;
-        assert(abs(pcm[0]) == expected);
-    }
     s_audio_calls++;
     if (s_read_muted) s_audio_while_muted++;   /* captured with the switch on */
     return true;
@@ -754,47 +746,6 @@ int main(int argc, char **argv)
         return 0;
 #endif
 #if CONFIG_MUSE_WAKEWORD_ENABLE
-#if CONFIG_MUSE_WAKEWORD_BUTTON_TOGGLE
-    } else if (which >= 38 && which <= 44) {
-        atomic_store(&s_ready, true);
-        assert(wake_word_init());
-        assert(wake_word_enabled() == CONFIG_MUSE_WAKEWORD_DEFAULT_ON);
-        if (which == 38) {
-            s_nvs_fails = true;
-            assert(!muse_settings_wakeword_on());
-            s_nvs_fails = false;
-            assert(wake_word_console("wake.off") && s_nvs_ww == 0);
-            assert(!muse_settings_wakeword_on());
-            assert(wake_word_console("wake.on") && muse_settings_wakeword_on());
-            return 0;
-        }
-        if (which == 39 || which == 40) {
-            assert(wake_word_console(which == 39 ? "wake.on" : "wake.off"));
-            assert(on_press(false) && on_press(true) && on_press(false));
-            assert(!run_turn());
-            wake_word_button_poll();
-            assert(wake_word_enabled() == (which == 40));
-            assert(s_nvs_ww == (which == 40));
-            assert(!s_call_starts && !s_turn_ends && !s_turn_audio && !s_note_frames);
-        } else if (which == 41) {
-            s_release_on_read = 5;
-            s_mute_on_read = 12;
-            assert(!run_turn() && s_call_starts == 1 && s_end_calls == 1);
-            assert(!s_turn_audio && !s_note_frames && !s_turn_ends);
-        } else if (which == 42) {
-            s_release_on_read = 25;
-            assert(!run_turn() && s_turn_ends == 1 && !s_call_starts);
-            assert(s_note_frames == VOICE_MIC_RATE * CAPTURE_MIN_MS / 1000 && s_turn_audio > 0);
-        } else {
-            assert(wake_word_console("wake.off"));
-            wake_word_button_request();
-            if (which == 43) assert(wake_word_disable());
-            else s_muted = true;
-            wake_word_button_poll();
-            assert(!wake_word_enabled());
-        }
-        return 0;
-#endif
     } else if (which == 36 || which == 37) {
         listening_on();
         s_test_reply = true;
@@ -803,12 +754,6 @@ int main(int argc, char **argv)
         assert(s_call_starts == 1 && s_end_calls == 1);
         assert(s_interrupts == (which == 36 ? 1 : 0));
         assert(!s_audio_while_muted && (s_audio_calls > 0) == (which == 36));
-        return 0;
-    } else if (which == 35) {
-        s_test_noise = true;
-        s_mute_on_read = 18;
-        run_call();
-        assert(s_audio_calls == 16 && !s_audio_while_muted);
         return 0;
     } else if (which == 33 || which == 34) {
         listening_on();
