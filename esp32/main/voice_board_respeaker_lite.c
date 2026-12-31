@@ -112,8 +112,14 @@ size_t voice_board_mic_read(int16_t *pcm, size_t frames, int *peak) {
     if (!s_mic_on) return 0;
     if (frames > CHUNK) frames = CHUNK;
     size_t bytes = 0;
-    if (i2s_channel_read(s_rx, s_raw, frames * DECIMATION * 2 * sizeof(int32_t), &bytes, 500) != ESP_OK) {
-        return 0;
+    const size_t requested = frames * DECIMATION * 2 * sizeof(int32_t);
+    // Complete a short transfer before averaging so a group cannot straddle calls.
+    while (bytes < requested) {
+        size_t got = 0;
+        if (i2s_channel_read(s_rx, (uint8_t *)s_raw + bytes, requested - bytes, &got, 500) != ESP_OK ||
+            !got || got > requested - bytes) return 0;
+        bytes += got;
+        if (DECIMATION == 1) break;
     }
     size_t count = bytes / (DECIMATION * 2 * sizeof(int32_t));
     for (size_t i = 0; i < count; i++) {
@@ -197,7 +203,8 @@ esp_err_t voice_board_init(void) {
              version[0], version[1], version[2], BUS_RATE);
     i2s_chan_config_t chan = I2S_CHANNEL_DEFAULT_CONFIG(I2S_NUM_0, I2S_ROLE_SLAVE);
     chan.dma_desc_num = 6;
-    chan.dma_frame_num = CHUNK;
+    // Six 10 ms buffers at 48 kHz. Preserve the 16 kHz configuration.
+    chan.dma_frame_num = DECIMATION == 3 ? 480 : CHUNK;
     chan.auto_clear = true;
     err = i2s_new_channel(&chan, &s_tx, &s_rx);
     i2s_std_config_t cfg = {

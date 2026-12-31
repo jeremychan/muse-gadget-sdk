@@ -77,7 +77,8 @@ BOOT is the tiny button to the right of USB-C, marked **B**; **R** is RESET.
   This moves pairing, push-to-talk and the five-second setup reset together.
   The hardware Mute button is unchanged.
 - XMOS initializes the codec and owns amplifier/headphone routing. The
-  speaker path converts the player's 48 kHz stereo stream to 16 kHz.
+  speaker path converts 48 kHz stereo to 16 kHz on the default image and
+  passes it through unchanged on the 48 kHz image.
 
 Tested on hardware with XMOS 1.0.9: boot, 8 MB PSRAM, microphone samples,
 physical pairing confirmation, Wi-Fi, Muse connection, push-to-talk and
