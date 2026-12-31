@@ -548,6 +548,25 @@ call ends: after the idle limit in a quiet room, up to the length limit while
 speech keeps it going. Turning listening off hangs the call up. It's off in
 every board overlay.
 
+On the Home Assistant Voice Preview Edition, opt into hands-free calls by
+setting `CONFIG_MUSE_WAKEWORD_ENABLE=y`, `CONFIG_MUSE_REALTIME_VOICE=y` and
+`CONFIG_MUSE_WAKEWORD_STARTS_CALL=y` in the build configuration. Enable
+listening with `>wake.on` over USB. Say “Hey Muse” and wait for the call to
+connect before speaking. Even a false wake starts streaming once connected.
+The button, hardware mute switch or `>wake.off` ends a wake-started call.
+If calling is unavailable, the wake is dropped without sending a voice note.
+
+In a wake-started half-duplex call, say “Hey Muse” again during playback
+to cancel that reply. Wait for the speaker to stop and the listening light
+to return before asking the next question. The detector runs locally during
+playback. Audio from this interval is discarded, including the wake phrase.
+To force half duplex, disable `CONFIG_MUSE_REALTIME_VOICE_AEC_DUPLEX`.
+
+If background noise keeps calls open, try `CONFIG_HOMEHUB_CALL_NOISE_GATE=y`.
+It uses `CONFIG_HOMEHUB_WAKE_SPEECH_RMS` for live calls, including button
+calls. After 240 ms below the threshold it sends silence until speech resumes.
+Raise the threshold to suppress more noise or lower it if soft speech cuts out.
+
 On the screenless reSpeaker XVF3800 the profile compiles the wake word in,
 and listening is turned on over USB: the web flasher's Device settings, or
 `wake.on` on the console (its [setup guide](devices/seeed-respeaker-xvf3800.md) has the details).

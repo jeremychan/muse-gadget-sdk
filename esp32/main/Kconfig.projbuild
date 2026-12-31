@@ -1045,6 +1045,15 @@ menu "ESP32 Device SDK"
             lower value in their overlay; too high and every wake is
             dropped as "no speech followed".
 
+    config HOMEHUB_CALL_NOISE_GATE
+        bool "Voice PE: suppress quiet background audio during calls"
+        depends on HOMEHUB_VOICE_BOARD_VOICE_PE && MUSE_REALTIME_VOICE && MUSE_WAKEWORD_ENABLE && !MUSE_ENABLED
+        default n
+        help
+            Use the board's wake speech RMS threshold for live calls.
+            Pass quiet speech tails for 240 ms, then send silence until
+            speech resumes. A high threshold can cut off soft voices.
+
     config SATELLITE1_MIC_SLOT_RIGHT
         bool "Satellite1: read the microphone from the right I2S slot"
         depends on HOMEHUB_VOICE_BOARD_SATELLITE1

@@ -1096,7 +1096,7 @@ class VoicePeCallLoop(unittest.TestCase):
         # 2 s hands-free limit.
         ww = ROOT / 'components/muse_wakeword'
         cls.wake_binary = Path(cls.tmp.name) / 'voice_pe_wake'
-        build([[*CC, '-std=gnu11', *SANITIZE, *WARN, *JSON_WARN, '-Wno-unused-function', '-Wno-unused-parameter',
+        wake_cmd = [*CC, '-std=gnu11', *SANITIZE, *WARN, *JSON_WARN, '-Wno-unused-function', '-Wno-unused-parameter',
                 '-Wno-unused-variable', '-DCONFIG_MUSE_WAKEWORD_ENABLE=1',
                 '-DCONFIG_MUSE_WAKEWORD_START_TIMEOUT_MS=2500', '-DCONFIG_MUSE_WAKEWORD_END_SILENCE_MS=700',
                 '-DCONFIG_MUSE_WAKEWORD_MAX_CAPTURE_MS=2000', '-DCONFIG_HOMEHUB_WAKE_SPEECH_RMS=512',
@@ -1104,7 +1104,22 @@ class VoicePeCallLoop(unittest.TestCase):
                 '-I', str(FAKES / 'voice_pe'), '-I', str(FAKES / 'wake'), '-I', str(FAKES), '-I', str(JSON_SRC),
                 '-I', str(TESTS), '-I', str(ROOT / 'main'), '-I', str(MUSE), '-I', str(ww / 'include'),
                 str(TESTS / 'voice_pe_call_harness.c'), str(ROOT / 'main/wake_word.c'), str(ww / 'muse_wakeword_core.c'),
-                str(MUSE / 'muse_voice_call_core.c'), *cjson_source(JSON_SRC), '-lm', '-o', str(cls.wake_binary)]])
+                str(MUSE / 'muse_voice_call_core.c'), *cjson_source(JSON_SRC), '-lm']
+        cls.wake_call_binary = Path(cls.tmp.name) / 'voice_pe_wake_call'
+        build([[*wake_cmd, '-o', str(cls.wake_binary)],
+               [*wake_cmd, '-DCONFIG_MUSE_WAKEWORD_STARTS_CALL=1', '-DCONFIG_HOMEHUB_CALL_NOISE_GATE=1',
+                '-o', str(cls.wake_call_binary)]])
+
+    def test_wake_during_playback_interrupts_once_unless_muted(self):
+        for case in (36, 37):
+            self.run_case(case, self.wake_call_binary)
+
+    def test_call_noise_gate_preserves_quiet_tails_and_reopens(self):
+        self.run_case(35, self.wake_call_binary)
+
+    def test_wake_call_stops_on_disable_and_never_falls_back_to_notes(self):
+        for case in (33, 34):
+            self.run_case(case, self.wake_call_binary)
 
     def run_case(self, case, binary=None):
         result = subprocess.run([str(binary or self.binary), str(case)], capture_output=True, text=True, env=ENV)

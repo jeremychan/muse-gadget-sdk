@@ -108,6 +108,10 @@ void *heap_caps_malloc_prefer(size_t size, size_t num, ...) { (void)num; return 
 /* ---- The board, LEDs, settings ---- */
 
 static bool s_muted;
+static bool s_test_noise;
+static bool s_test_reply, s_played, s_flush_reply;
+static int s_interrupts;
+void muse_voice_call_barge_in(void) { s_interrupts++; s_flush_reply = true; }
 static bool s_read_muted;   /* the switch was on when the last capture finished */
 static int s_reads, s_mute_on_read = -1, s_mute_after_read = -1;
 static int s_release_on_read = -1;   /* the button is let go while this chunk is captured (the button task's call) */
@@ -138,6 +142,9 @@ size_t voice_board_mic_read(int16_t *pcm, size_t frames, int *peak)
     if (s_on_read) s_on_read(s_reads);
     bool quiet = s_quiet_from >= 0 && s_reads >= s_quiet_from;
     for (size_t i = 0; i < frames; i++) pcm[i] = quiet ? 0 : (int16_t)(i % 2 ? 3000 : -3000);
+    if (s_test_noise && s_reads != 3 && s_reads != 17) {
+        for (size_t i = 0; i < frames; i++) pcm[i] /= 10;
+    }
     *peak = 3000;
     s_read_muted = s_muted;
     return frames;
@@ -224,6 +231,11 @@ void muse_voice_call_end(void) { s_end_calls++; }
 bool muse_voice_call_audio(const int16_t *pcm, size_t frames)
 {
     (void)pcm; (void)frames;
+    if (s_test_reply) assert(s_reads >= 21);  /* no playback or wake sent */
+    if (s_test_noise) {
+        int expected = s_reads == 3 || s_reads == 17 ? 3000 : s_reads >= 4 && s_reads < 15 ? 300 : 0;
+        assert(abs(pcm[0]) == expected);
+    }
     s_audio_calls++;
     if (s_read_muted) s_audio_while_muted++;   /* captured with the switch on */
     return true;
@@ -231,7 +243,13 @@ bool muse_voice_call_audio(const int16_t *pcm, size_t frames)
 size_t muse_voice_call_read(int16_t *pcm, size_t frames, bool *flushed)
 {
     (void)pcm; (void)frames;
-    *flushed = false;
+    *flushed = s_flush_reply;
+    s_flush_reply = false;
+    if (s_test_reply && !s_played) {
+        s_played = true;
+        for (size_t i = 0; i < frames; ++i) pcm[i] = 5000;
+        return frames;
+    }
     return 0;
 }
 muse_voice_call_ev_t muse_voice_call_event(char *text, size_t cap)
@@ -361,6 +379,7 @@ bool ww_runner_ok(ww_runner_t *r) { return r != NULL; }
 ww_event_t ww_runner_feed(ww_runner_t *r, const int16_t *pcm, size_t frames)
 {
     (void)pcm; (void)frames;
+    if (s_test_reply && s_played && s_reads >= 6) return WW_EVENT_WAKE;
     return ++r->fed == s_wake_at ? WW_EVENT_WAKE : WW_EVENT_NONE;
 }
 
@@ -735,6 +754,33 @@ int main(int argc, char **argv)
         return 0;
 #endif
 #if CONFIG_MUSE_WAKEWORD_ENABLE
+    } else if (which == 36 || which == 37) {
+        listening_on();
+        s_test_reply = true;
+        s_mute_on_read = which == 36 ? 30 : 6;
+        hands_free_turn();
+        assert(s_call_starts == 1 && s_end_calls == 1);
+        assert(s_interrupts == (which == 36 ? 1 : 0));
+        assert(!s_audio_while_muted && (s_audio_calls > 0) == (which == 36));
+        return 0;
+    } else if (which == 35) {
+        s_test_noise = true;
+        s_mute_on_read = 18;
+        run_call();
+        assert(s_audio_calls == 16 && !s_audio_while_muted);
+        return 0;
+    } else if (which == 33 || which == 34) {
+        listening_on();
+        s_toggle_at = 7;
+        s_toggle_back_on = true;
+        s_on_read = toggle_on_read;
+        s_mute_on_read = 12;  /* safety stop if disabling listening failed */
+        s_calls_off = which == 34;
+        hands_free_turn();
+        assert(!s_turn_ends && !s_note_frames);
+        assert(s_call_starts == !s_calls_off && s_end_calls == !s_calls_off);
+        assert(s_audio_calls == (s_calls_off ? 0 : 2));  /* reads 5 and 6 */
+        return 0;
     } else if (which >= 20 && which <= 32) {
         return wake_case(which);
 #endif
