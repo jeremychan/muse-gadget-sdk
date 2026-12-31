@@ -1678,6 +1678,10 @@ static bool voice_render(void) {
     bool show_wake = esp_timer_get_time() < s_wake_until;
     xSemaphoreGive(s_mutex);
     if (show_wake) {
+#if CONFIG_MUSE_WAKEWORD_BUTTON_TOGGLE
+        cue_covered();
+        ring_fill(wake_on ? COLOR_GREEN : COLOR_RED);
+#else
         // Listening on: the whole ring blue. Off: one blue LED at the top (a
         // single LED goes dark).
         rgb_t px[RING_LEDS] = {0};
@@ -1686,6 +1690,7 @@ static bool voice_render(void) {
         }
         cue_covered();   /* before the frame that takes the light from a confirm cue */
         ring_show(px);
+#endif
         led_wait(VOICE_FRAME_MS);
         return true;
     }

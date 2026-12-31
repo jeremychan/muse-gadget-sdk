@@ -16,6 +16,7 @@
 
 // "Hey Muse" on the Link voice path. See wake_word.h.
 
+#include "sdkconfig.h"
 #include "wake_word.h"
 
 #include <stdatomic.h>
@@ -28,7 +29,6 @@
 #include "freertos/task.h"
 #include "muse_wakeword.h"
 #include "muse_wakeword_glue.h"
-#include "sdkconfig.h"
 #include "ww_runner.h"
 
 #include "esp_app_desc.h"
@@ -193,18 +193,28 @@ void wake_word_reset(void) {
 bool muse_settings_wakeword_on(void) {
     nvs_handle_t h;
     uint8_t on = 0;
-    if (nvs_open(MUSE_SETTINGS_NS, NVS_READONLY, &h) == ESP_OK) {
-        if (nvs_get_u8(h, MUSE_SETTINGS_KEY_WAKEWORD, &on) != ESP_OK) on = 0;
+    esp_err_t err = nvs_open(MUSE_SETTINGS_NS, NVS_READONLY, &h);
+    if (err == ESP_OK) {
+        err = nvs_get_u8(h, MUSE_SETTINGS_KEY_WAKEWORD, &on);
         nvs_close(h);
     }
-    return on;
+#if CONFIG_MUSE_WAKEWORD_DEFAULT_ON
+    // A missing namespace or key is unset. Other failures stay off.
+    if (err == ESP_ERR_NVS_NOT_FOUND) return true;
+#endif
+    return err == ESP_OK && on == 1;
 }
 
 static bool store_wakeword(bool on) {
     nvs_handle_t h;
     esp_err_t err = nvs_open(MUSE_SETTINGS_NS, NVS_READWRITE, &h);
     if (err == ESP_OK) {
+#if CONFIG_HOMEHUB_VOICE_BOARD_VOICE_PE || CONFIG_HOMEHUB_VOICE_BOARD_RESPEAKER_LITE
+        // Keep an explicit off even when a later build changes its default.
+        err = nvs_set_u8(h, MUSE_SETTINGS_KEY_WAKEWORD, on ? 1 : 0);
+#else
         err = on ? nvs_set_u8(h, MUSE_SETTINGS_KEY_WAKEWORD, 1) : nvs_erase_key(h, MUSE_SETTINGS_KEY_WAKEWORD);
+#endif
         if (err == ESP_ERR_NVS_NOT_FOUND) err = ESP_OK;   // already off
         if (err == ESP_OK) err = nvs_commit(h);
         nvs_close(h);
@@ -253,6 +263,27 @@ static bool set_enabled(bool on) {
     set_unlock();
     return ok;
 }
+
+#if CONFIG_MUSE_WAKEWORD_BUTTON_TOGGLE
+// The voice stack lives in PSRAM. Only the internal-stack dial task writes
+// NVS. A disable or owner change cancels any pending enable.
+static atomic_bool s_button_pending;
+static atomic_uint s_button_generation;
+
+void wake_word_button_request(void) {
+    atomic_store(&s_button_generation, atomic_load(&s_disables));
+    atomic_store(&s_button_pending, true);
+}
+
+void wake_word_button_poll(void) {
+    if (!atomic_exchange(&s_button_pending, false)) return;
+    set_lock();
+    if (atomic_load(&s_button_generation) == atomic_load(&s_disables) && !voice_board_muted()) {
+        if (!set_enabled_locked(!atomic_load(&s_enabled))) ESP_LOGW(TAG, "button preference not saved");
+    }
+    set_unlock();
+}
+#endif
 
 void muse_wakeword_set_enabled(bool on) {
     (void)set_enabled(on);
